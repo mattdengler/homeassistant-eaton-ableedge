@@ -347,6 +347,25 @@ custom_components/
 6. Use **Settings → Devices & Services → (entry) → Download diagnostics** to
    confirm all secrets and tokens are redacted.
 
+## Troubleshooting setup
+
+If setup shows **Failed to connect to the Eaton API**, check **Settings →
+System → Logs** for `custom_components.eaton_ableedge.api`. Failed HTTP
+requests log the endpoint and HTTP status; network failures log the endpoint
+and exception type, and unreadable JSON responses log their status and
+exception type. These warnings do not require debug logging.
+
+The endpoint identifies whether OAuth, user login, organization token
+acquisition, or the breaker fetch failed. For example, HTTP 429 indicates
+rate limiting, while HTTP 401/403 indicates an authentication or permission
+failure. The generic setup message alone cannot confirm a one-time-code
+requirement. The integration currently has no one-time-code login step.
+
+Logs exclude request credentials, tokens, response bodies, exception text,
+and the configured breaker ID (the breaker endpoint uses `{breaker_id}`
+instead). Share only these warning lines when reporting a setup failure,
+not credentials or raw API responses.
+
 ## API rate limits
 
 The Eaton developer free tier allows only **100 API requests per hour**. The
