@@ -16,7 +16,8 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry.
 
     All configured secrets and any tokens generated at runtime (OAuth token,
-    session access token, organization token) are redacted.
+    organization token) are redacted. Legacy account credentials remain
+    redacted for existing entries.
     """
     coordinator = entry.runtime_data
     client = coordinator.client

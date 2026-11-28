@@ -20,7 +20,6 @@ from .const import (
     OAUTH_TOKEN_URL,
     ORGANIZATION_TOKEN_URL,
     TOKEN_REFRESH_SAFETY_MARGIN_SECONDS,
-    USER_LOGIN_URL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,8 +32,8 @@ class EatonAbleEdgeApiError(Exception):
 class EatonAbleEdgeAuthError(EatonAbleEdgeApiError):
     """Raised when authentication/authorization with Eaton fails.
 
-    This covers invalid API key/secret, invalid account credentials, an
-    invalid/expired organization secret, or a 401/403 response from Eaton.
+    This covers an invalid API key/secret, an invalid/expired organization
+    secret, or a 401/403 response from Eaton.
     """
 
 
@@ -66,12 +65,9 @@ class EatonAbleEdgeApiClient:
     api_key: str
     api_secret: str
     client_id: str
-    eaton_account_username: str
-    eaton_account_password: str
     organization_secret: str
 
     _oauth_token: _CachedToken = field(default_factory=_CachedToken, init=False)
-    _session_access_token: str | None = field(default=None, init=False)
     _organization_token: str | None = field(default=None, init=False)
 
     def _basic_auth_value(self) -> str:
@@ -199,37 +195,6 @@ class EatonAbleEdgeApiClient:
         )
         return access_token
 
-    async def async_authorize_user(self, *, force_refresh: bool = False) -> str:
-        """Authorize the Eaton account user and cache the session access token."""
-        if not force_refresh and self._session_access_token:
-            return self._session_access_token
-
-        oauth_token = await self.async_get_oauth_token()
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + oauth_token,
-        }
-        body = {
-            "email": self.eaton_account_username,
-            "password": self.eaton_account_password,
-        }
-
-        _, data = await self._request_json(
-            "POST",
-            USER_LOGIN_URL,
-            endpoint=USER_LOGIN_URL,
-            headers=headers,
-            json=body,
-        )
-
-        if not isinstance(data, dict) or "accessToken" not in data:
-            raise EatonAbleEdgeAuthError(
-                "Eaton user login response did not include an accessToken"
-            )
-
-        self._session_access_token = data["accessToken"]
-        return self._session_access_token
-
     async def async_get_organization_token(
         self, *, force_refresh: bool = False
     ) -> str:
@@ -248,7 +213,7 @@ class EatonAbleEdgeApiClient:
             "secret": self.organization_secret,
         }
 
-        response, data = await self._request_json(
+        _, data = await self._request_json(
             "POST",
             ORGANIZATION_TOKEN_URL,
             endpoint=ORGANIZATION_TOKEN_URL,
@@ -281,7 +246,7 @@ class EatonAbleEdgeApiClient:
         url = BREAKER_URL_TEMPLATE.format(breaker_id=breaker_id)
 
         try:
-            _, data = await self._request_json(
+            response, data = await self._request_json(
                 "GET", url, endpoint=BREAKER_URL_TEMPLATE, headers=headers
             )
         except EatonAbleEdgeAuthError:
@@ -315,17 +280,14 @@ class EatonAbleEdgeApiClient:
         """
         return {
             "oauth_token": self._oauth_token.value,
-            "session_access_token": self._session_access_token,
             "organization_token": self._organization_token,
         }
 
     async def async_validate_credentials(self) -> None:
         """Validate credentials end-to-end (used by the config flow).
 
-        Runs the full auth flow: OAuth token, user authorization, and
-        organization token acquisition. Raises EatonAbleEdgeAuthError or
-        EatonAbleEdgeConnectionError on failure.
+        Acquires an OAuth token and organization token. Raises
+        EatonAbleEdgeAuthError or EatonAbleEdgeConnectionError on failure.
         """
         await self.async_get_oauth_token(force_refresh=True)
-        await self.async_authorize_user(force_refresh=True)
         await self.async_get_organization_token(force_refresh=True)
