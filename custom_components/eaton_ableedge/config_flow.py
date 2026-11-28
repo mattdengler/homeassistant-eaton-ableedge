@@ -73,7 +73,11 @@ _EDIT_SCHEMA = vol.Schema(
 async def _async_validate_input(
     hass: HomeAssistant, data: dict[str, Any]
 ) -> None:
-    """Validate the user input allows us to authenticate with Eaton."""
+    """Validate the user input allows us to authenticate with Eaton.
+
+    The account login is deliberately not exercised here, so it can always be
+    saved; it is only used when the organization token is requested at runtime.
+    """
     session = async_get_clientsession(hass)
     client = EatonAbleEdgeApiClient(
         session=session,
@@ -81,8 +85,6 @@ async def _async_validate_input(
         api_secret=data[CONF_API_SECRET],
         client_id=data[CONF_CLIENT_ID],
         organization_secret=data[CONF_ORGANIZATION_SECRET],
-        account_username=data.get(CONF_EATON_ACCOUNT_USERNAME),
-        account_password=data.get(CONF_EATON_ACCOUNT_PASSWORD),
     )
     await client.async_validate_credentials()
     await client.async_get_breaker_data(data[CONF_BREAKER_ID])

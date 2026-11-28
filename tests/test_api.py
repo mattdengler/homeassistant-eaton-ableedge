@@ -187,6 +187,18 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             calls[0].kwargs["headers"]["Authorization"], "Bearer private-oauth-token"
         )
 
+    async def test_failed_account_login_does_not_block_organization_token(self) -> None:
+        self.client.account_username = "user@example.com"
+        self.client.account_password = "private-password"
+        self.session.request.side_effect = [
+            SimpleNamespace(status=401, json=AsyncMock(return_value={})),
+            SimpleNamespace(status=200, json=AsyncMock(return_value={"token": "org"})),
+        ]
+        with self.assertLogs(api.__name__, "WARNING") as logs:
+            token = await self.client.async_get_organization_token(force_refresh=True)
+        self.assertEqual(token, "org")
+        self.assert_private_data_absent(logs.output)
+
     async def test_breaker_commands_use_expected_endpoint_and_payload(self) -> None:
         for on, position in ((True, "Closed"), (False, "Open")):
             with self.subTest(on=on):
