@@ -348,9 +348,9 @@ acquisition, or the breaker fetch failed. For example, HTTP 429 indicates
 rate limiting, while HTTP 401/403 indicates an authentication or permission
 failure. The generic setup message alone cannot confirm a one-time-code
 requirement. Before requesting the organization token, the integration logs in with your
-Eaton account once per token refresh. If the password changes, Home Assistant
-prompts for reauthentication; you can also edit every stored value any time
-via **Reconfigure** on the integration entry.
+Eaton account once per token refresh. The login is not checked when saving settings; if it
+fails, a warning is logged and commands may not work. Edit every stored value any
+time via **Reconfigure** on the integration entry.
 
 Logs exclude request credentials, tokens, response bodies, exception text,
 and the configured breaker ID (the breaker endpoint uses `{breaker_id}`
