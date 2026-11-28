@@ -86,8 +86,6 @@ The user will need to provide the following values:
 - `API_KEY`
 - `API_SECRET`
 - `CLIENT_ID`
-- `EATON_ACCOUNT_USERNAME`
-- `EATON_ACCOUNT_PASSWORD`
 - `ORGANIZATION_SECRET`
 - `BREAKER_ID`
 
@@ -99,20 +97,19 @@ The integration should use Home Assistant's config entry storage for these value
 
 ## Planned API flow
 
-The curl examples below describe the tested Eaton API behavior. The actual Home Assistant integration should implement this flow in Python using Home Assistant's async HTTP client rather than shelling out to `curl` or `base64`.
+The curl examples below illustrate the Eaton API flow used by the integration.
+The integration uses Home Assistant's async HTTP client rather than shelling
+out to `curl` or `base64`.
 
 ### Runtime credential names
 
 - `API_KEY`: Eaton app API key.
 - `API_SECRET`: Eaton app API secret.
 - `CLIENT_ID`: AbleEdge organization client ID.
-- `EATON_ACCOUNT_USERNAME`: Eaton account email/username.
-- `EATON_ACCOUNT_PASSWORD`: Eaton account password.
 - `ORGANIZATION_SECRET`: AbleEdge organization secret.
 - `BREAKER_ID`: AbleEdge breaker UUID.
 - `BASE64_ENCODED_API_KEY_AND_SECRET`: Base64 encoded `<API_KEY>:<API_SECRET>` value.
 - `OAUTH_TOKEN`: Eaton OAuth access token.
-- `SESSION_ACCESS_TOKEN`: AbleEdge user session access token returned from user login.
 - `ORGANIZATION_TOKEN`: AbleEdge organization token used for breaker management requests.
 
 ### Step 1: Build the Basic authorization value
@@ -152,20 +149,7 @@ The response is JSON. Store the `access_token` value as `OAUTH_TOKEN` and use th
 
 This token should be refreshed before it expires. The observed flow requires generating it approximately once per day, but the integration should rely on the `expires_in` value and refresh with a safety margin.
 
-### Step 3: Authorize the Eaton user
-
-Authorize the Eaton account user with the OAuth token:
-
-```shell
-curl --compressed -X POST "https://api.eaton.com/ableedge/authorization/v1/users/login" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <OAUTH_TOKEN>" \
-  --data '{"email":"<EATON_ACCOUNT_USERNAME>","password":"<EATON_ACCOUNT_PASSWORD>"}'
-```
-
-The response is JSON containing the user's authorization information. Store the `accessToken` value as `SESSION_ACCESS_TOKEN` for AbleEdge requests that require the user session token.
-
-### Step 4: Get the organization token
+### Step 3: Get the organization token
 
 Get a JWT for the AbleEdge organization service account:
 
@@ -179,7 +163,7 @@ curl --compressed -X POST "https://api.eaton.com/ableedge/authorization/v1/organ
 
 The response is JSON containing the organization `token`. Store this value as `ORGANIZATION_TOKEN` and use it for breaker management API requests.
 
-### Step 5: Get breaker data
+### Step 4: Get breaker data
 
 Fetch breaker details with the organization token:
 
@@ -276,7 +260,7 @@ The integration should implement the API flow using Home Assistant best practice
 - Avoid shell commands; generate Base64 values in Python.
 - Cache tokens in memory and track their expiration timestamps.
 - Refresh `OAUTH_TOKEN` before `expires_in` elapses, with a safety margin.
-- Refresh `SESSION_ACCESS_TOKEN` and `ORGANIZATION_TOKEN` when needed or when the API returns an authorization failure.
+- Refresh `ORGANIZATION_TOKEN` when needed or when the API returns an authorization failure.
 - Use a `DataUpdateCoordinator` to poll breaker state and share updates across entities.
 - Keep secrets out of entity state, logs, diagnostics, issue reports, and exceptions.
 - Use Home Assistant repairs or config-entry reauth when one-year Eaton secrets expire.
@@ -333,12 +317,12 @@ custom_components/
 2. In the Home Assistant UI, go to **Settings → Devices & Services → Add
    Integration** and search for "Eaton AbleEdge Breakers".
 3. Enter the values collected during the Eaton developer/AbleEdge portal
-   setup above: `API_KEY`, `API_SECRET`, `CLIENT_ID`,
-   `EATON_ACCOUNT_USERNAME`, `EATON_ACCOUNT_PASSWORD`, `ORGANIZATION_SECRET`,
-   and `BREAKER_ID`.
-4. On submit, the config flow performs the full API flow (OAuth token, user
-   login, organization token, and an initial breaker fetch) to validate the
-   credentials before creating the entry.
+   setup above: `API_KEY`, `API_SECRET`, `CLIENT_ID`, `ORGANIZATION_SECRET`,
+   and `BREAKER_ID`. Your Eaton account login is not required by the integration.
+   Existing entries may still have the previously supplied account credentials
+   stored; diagnostics continue to redact them.
+4. On submit, the config flow obtains an OAuth token and organization token,
+   then fetches the breaker to validate access before creating the entry.
 5. Once set up, a device for the breaker should appear with sensors for
    remote contact position, main handle position, signal strength, rated
    current, firmware version, and IP address, plus binary sensors for
@@ -355,11 +339,12 @@ requests log the endpoint and HTTP status; network failures log the endpoint
 and exception type, and unreadable JSON responses log their status and
 exception type. These warnings do not require debug logging.
 
-The endpoint identifies whether OAuth, user login, organization token
+The endpoint identifies whether OAuth, organization token
 acquisition, or the breaker fetch failed. For example, HTTP 429 indicates
 rate limiting, while HTTP 401/403 indicates an authentication or permission
 failure. The generic setup message alone cannot confirm a one-time-code
-requirement. The integration currently has no one-time-code login step.
+requirement. Breaker access uses an organization token and does not require
+the integration to log in as a user or handle a one-time code.
 
 Logs exclude request credentials, tokens, response bodies, exception text,
 and the configured breaker ID (the breaker endpoint uses `{breaker_id}`
@@ -370,7 +355,7 @@ not credentials or raw API responses.
 
 The Eaton developer free tier allows only **100 API requests per hour**. The
 integration only calls the breaker management endpoint on each poll (the
-OAuth, user login, and organization tokens are cached in memory and reused
+OAuth and organization tokens are cached in memory and reused
 until they expire), so the `DataUpdateCoordinator`'s polling interval
 directly controls the request rate.
 

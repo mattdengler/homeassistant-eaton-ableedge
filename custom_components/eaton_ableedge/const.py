@@ -19,7 +19,6 @@ CONF_BREAKER_ID = "breaker_id"
 
 # Eaton API endpoints.
 OAUTH_TOKEN_URL = "https://api.eaton.com/oauth/accesstoken"
-USER_LOGIN_URL = "https://api.eaton.com/ableedge/authorization/v1/users/login"
 ORGANIZATION_TOKEN_URL = (
     "https://api.eaton.com/ableedge/authorization/v1/organizations/token"
 )

@@ -31,8 +31,6 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             api_key="private-api-key",
             api_secret="private-api-secret",
             client_id="private-client-id",
-            eaton_account_username="private-email",
-            eaton_account_password="private-password",
             organization_secret="private-organization-secret",
         )
         self.client._oauth_token = api._CachedToken(
@@ -84,9 +82,9 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.response.json.side_effect = ValueError("private-response-body")
         with self.assertLogs(self.logger, level="WARNING") as logs:
             with self.assertRaises(api.EatonAbleEdgeAuthError):
-                await self.client.async_authorize_user()
+                await self.client.async_get_organization_token(force_refresh=True)
         self.assertIn("unreadable JSON (HTTP 200, ValueError)", logs.output[0])
-        self.assertIn(api.USER_LOGIN_URL, logs.output[0])
+        self.assertIn(api.ORGANIZATION_TOKEN_URL, logs.output[0])
         self.assert_private_data_absent(logs.output)
 
     async def test_non_json_http_error_keeps_http_error_classification(self) -> None:
@@ -124,3 +122,44 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(api.BREAKER_URL_TEMPLATE, logs.output[0])
         self.assertIn("unexpected JSON structure (HTTP 200)", logs.output[0])
         self.assert_private_data_absent(logs.output)
+
+    async def test_validation_and_breaker_fetch_do_not_require_user_login(self) -> None:
+        oauth_response = SimpleNamespace(
+            status=200, json=AsyncMock(return_value={"access_token": "oauth"})
+        )
+        organization_response = SimpleNamespace(
+            status=200, json=AsyncMock(return_value={"token": "organization"})
+        )
+        breaker_data = {"id": "breaker"}
+        breaker_response = SimpleNamespace(
+            status=200, json=AsyncMock(return_value=breaker_data)
+        )
+        self.session.request.side_effect = [
+            oauth_response,
+            organization_response,
+            breaker_response,
+        ]
+
+        await self.client.async_validate_credentials()
+        self.assertEqual(
+            await self.client.async_get_breaker_data("breaker"), breaker_data
+        )
+        calls = self.session.request.call_args_list
+        self.assertEqual(
+            [(call.args[0], call.args[1]) for call in calls],
+            [
+                ("POST", api.OAUTH_TOKEN_URL),
+                ("POST", api.ORGANIZATION_TOKEN_URL),
+                ("GET", api.BREAKER_URL_TEMPLATE.format(breaker_id="breaker")),
+            ],
+        )
+        self.assertEqual(
+            calls[1].kwargs["json"],
+            {
+                "clientId": "private-client-id",
+                "secret": "private-organization-secret",
+            },
+        )
+        self.assertEqual(
+            calls[2].kwargs["headers"]["authorization"], "Bearer organization"
+        )

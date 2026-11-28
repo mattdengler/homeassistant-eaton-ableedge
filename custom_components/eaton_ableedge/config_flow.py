@@ -20,8 +20,6 @@ from .const import (
     CONF_API_SECRET,
     CONF_BREAKER_ID,
     CONF_CLIENT_ID,
-    CONF_EATON_ACCOUNT_PASSWORD,
-    CONF_EATON_ACCOUNT_USERNAME,
     CONF_ORGANIZATION_SECRET,
     DOMAIN,
 )
@@ -33,8 +31,6 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
         vol.Required(CONF_API_KEY): str,
         vol.Required(CONF_API_SECRET): str,
         vol.Required(CONF_CLIENT_ID): str,
-        vol.Required(CONF_EATON_ACCOUNT_USERNAME): str,
-        vol.Required(CONF_EATON_ACCOUNT_PASSWORD): str,
         vol.Required(CONF_ORGANIZATION_SECRET): str,
         vol.Required(CONF_BREAKER_ID): str,
     }
@@ -43,7 +39,6 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 # Fields that should be rendered as password inputs in the config flow UI.
 _PASSWORD_FIELDS = {
     CONF_API_SECRET,
-    CONF_EATON_ACCOUNT_PASSWORD,
     CONF_ORGANIZATION_SECRET,
 }
 
@@ -76,8 +71,6 @@ async def _async_validate_input(
         api_key=data[CONF_API_KEY],
         api_secret=data[CONF_API_SECRET],
         client_id=data[CONF_CLIENT_ID],
-        eaton_account_username=data[CONF_EATON_ACCOUNT_USERNAME],
-        eaton_account_password=data[CONF_EATON_ACCOUNT_PASSWORD],
         organization_secret=data[CONF_ORGANIZATION_SECRET],
     )
     await client.async_validate_credentials()
