@@ -215,16 +215,22 @@ class EatonAbleEdgeApiClient:
             "Authorization": "Bearer " + oauth_token,
         }
         if self.account_username and self.account_password:
-            await self._request_json(
-                "POST",
-                USER_LOGIN_URL,
-                endpoint=USER_LOGIN_URL,
-                headers=headers,
-                json={
-                    "email": self.account_username,
-                    "password": self.account_password,
-                },
-            )
+            try:
+                await self._request_json(
+                    "POST",
+                    USER_LOGIN_URL,
+                    endpoint=USER_LOGIN_URL,
+                    headers=headers,
+                    json={
+                        "email": self.account_username,
+                        "password": self.account_password,
+                    },
+                )
+            except EatonAbleEdgeApiError:
+                # Already logged with its HTTP status; keep status reads working.
+                _LOGGER.warning(
+                    "Eaton account login failed; breaker commands may not work"
+                )
         body = {
             "clientId": self.client_id,
             "secret": self.organization_secret,
