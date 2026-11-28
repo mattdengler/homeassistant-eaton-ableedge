@@ -163,3 +163,51 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             calls[2].kwargs["headers"]["authorization"], "Bearer organization"
         )
+
+    async def test_breaker_commands_use_expected_endpoint_and_payload(self) -> None:
+        for on, position in ((True, "Closed"), (False, "Open")):
+            with self.subTest(on=on):
+                await self.client.async_set_breaker_power("breaker", on=on)
+                call = self.session.request.call_args
+                self.assertEqual(call.args, ("POST", api.BREAKER_COMMAND_URL))
+                self.assertEqual(
+                    call.kwargs["headers"],
+                    {
+                        "Accept": "application/json",
+                        "Content-Type": "application/json",
+                        "api-key": "private-api-key",
+                        "Authorization": "Bearer private-organization-token",
+                    },
+                )
+                self.assertEqual(
+                    call.kwargs["json"],
+                    {
+                        "commands": [{
+                            "type": "SetRemoteHandlePosition",
+                            "params": {"remoteContactPosition": position},
+                        }],
+                        "breakerIds": ["breaker"],
+                    },
+                )
+
+    async def test_breaker_command_refreshes_expired_organization_token_once(self) -> None:
+        denied = SimpleNamespace(status=401, json=AsyncMock(return_value={}))
+        organization = SimpleNamespace(
+            status=200, json=AsyncMock(return_value={"token": "new-token"})
+        )
+        self.session.request.side_effect = [denied, organization, self.response]
+        with self.assertLogs(self.logger, level="WARNING"):
+            await self.client.async_set_breaker_power("breaker", on=True)
+        calls = self.session.request.call_args_list
+        self.assertEqual([call.args[1] for call in calls], [
+            api.BREAKER_COMMAND_URL, api.ORGANIZATION_TOKEN_URL, api.BREAKER_COMMAND_URL
+        ])
+        self.assertEqual(calls[2].kwargs["headers"]["Authorization"], "Bearer new-token")
+        self.assertEqual(calls[0].kwargs["json"], calls[2].kwargs["json"])
+
+    async def test_breaker_command_does_not_retry_connection_error(self) -> None:
+        self.session.request.side_effect = TimeoutError()
+        with self.assertLogs(self.logger, level="WARNING"):
+            with self.assertRaises(api.EatonAbleEdgeConnectionError):
+                await self.client.async_set_breaker_power("breaker", on=False)
+        self.assertEqual(self.session.request.await_count, 1)

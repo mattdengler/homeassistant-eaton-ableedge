@@ -15,6 +15,7 @@ from typing import Any
 from aiohttp import ClientError, ClientResponse, ClientSession
 
 from .const import (
+    BREAKER_COMMAND_URL,
     BREAKER_URL_TEMPLATE,
     DEFAULT_TOKEN_LIFETIME_SECONDS,
     OAUTH_TOKEN_URL,
@@ -271,6 +272,41 @@ class EatonAbleEdgeApiClient:
             )
 
         return data
+
+    async def async_set_breaker_power(self, breaker_id: str, *, on: bool) -> None:
+        """Request a remote contact position, retrying once on authorization failure."""
+        await self._async_set_breaker_power(breaker_id, on=on, retry_on_auth_error=True)
+
+    async def _async_set_breaker_power(
+        self, breaker_id: str, *, on: bool, retry_on_auth_error: bool
+    ) -> None:
+        """Send an immediate command to the configured breaker."""
+        organization_token = await self.async_get_organization_token()
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "api-key": self.api_key,
+            "Authorization": "Bearer " + organization_token,
+        }
+        body = {
+            "commands": [{
+                "type": "SetRemoteHandlePosition",
+                "params": {"remoteContactPosition": "Closed" if on else "Open"},
+            }],
+            "breakerIds": [breaker_id],
+        }
+        try:
+            await self._request_json(
+                "POST", BREAKER_COMMAND_URL, endpoint=BREAKER_COMMAND_URL,
+                headers=headers, json=body,
+            )
+        except EatonAbleEdgeAuthError:
+            if not retry_on_auth_error:
+                raise
+            await self.async_get_organization_token(force_refresh=True)
+            await self._async_set_breaker_power(
+                breaker_id, on=on, retry_on_auth_error=False
+            )
 
     def get_cached_token_diagnostics(self) -> dict[str, str | None]:
         """Return the current in-memory token values, for diagnostics use only.

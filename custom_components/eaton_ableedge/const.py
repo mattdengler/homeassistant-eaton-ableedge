@@ -25,6 +25,9 @@ ORGANIZATION_TOKEN_URL = (
 BREAKER_URL_TEMPLATE = (
     "https://api.eaton.com/ableedge/breakermanagement/v1/breakers/{breaker_id}"
 )
+BREAKER_COMMAND_URL = (
+    "https://api.eaton.com/ableedge/breakermanagement/v1/breakers/commands/immediate"
+)
 
 # Refresh the OAuth token this many seconds before it actually expires.
 TOKEN_REFRESH_SAFETY_MARGIN_SECONDS = 300
@@ -34,17 +37,13 @@ DEFAULT_TOKEN_LIFETIME_SECONDS = 86400
 # The Eaton developer free tier is rate limited to this many API requests
 # per rolling hour, across all API calls (token, auth, and breaker requests).
 MAX_API_REQUESTS_PER_HOUR = 100
-# Reserve this many requests per hour of headroom for manual/ad-hoc testing
-# (e.g. curl or the Eaton developer portal "Try it" console) so the
-# integration's own polling never eats the entire hourly budget.
+# Reserve headroom for switch commands, token refreshes and manual testing.
 MANUAL_TESTING_REQUEST_HEADROOM = 10
 # Budget the coordinator's polling to stay comfortably under the rate limit.
 # In steady state each poll only issues one breaker-data request (OAuth,
 # session, and organization tokens are cached and reused), so this budget is
-# treated as the automated request ceiling. Any periodic token refreshes
-# (e.g. the ~once/day OAuth renewal, or an organization-token retry after a
-# 401) are expected to be absorbed by the reserved headroom above rather than
-# being budgeted for explicitly.
+# treated as the polling ceiling. Commands and refreshes are not rate limited
+# by this budget and can still cause the overall limit to be exceeded.
 MAX_AUTOMATED_REQUESTS_PER_HOUR = (
     MAX_API_REQUESTS_PER_HOUR - MANUAL_TESTING_REQUEST_HEADROOM
 )

@@ -35,6 +35,11 @@
     }
   },
   "entity": {
+    "switch": {
+      "breaker": {
+        "name": "Breaker"
+      }
+    },
     "binary_sensor": {
       "is_connected": {
         "name": "Connected"

@@ -298,16 +298,18 @@ custom_components/
     entity.py
     sensor.py
     binary_sensor.py
+    switch.py
     diagnostics.py
     strings.json
     translations/
       en.json
 ```
 
-> Note: a `switch.py` platform (e.g. for remote breaker control) is not yet
-> implemented. The Eaton breaker management API used here is currently
-> treated as read-only; add a `switch` platform if/when a supported write
-> endpoint is confirmed.
+The breaker switch closes or opens the remote contacts. Its state follows
+remote contact position, falling back to load status when the position is
+absent. An unrecognized position or missing status is reported as unknown.
+Commands trigger a refresh, but the reported state may take additional polls
+to reflect the physical breaker.
 
 ## Manual testing with real Eaton credentials
 
@@ -326,7 +328,8 @@ custom_components/
 5. Once set up, a device for the breaker should appear with sensors for
    remote contact position, main handle position, signal strength, rated
    current, firmware version, and IP address, plus binary sensors for
-   connectivity and load status. Data refreshes every 40 seconds by default
+   connectivity and load status, and a switch for the remote contacts.
+   Data refreshes every 40 seconds by default
    (see "API rate limits" below).
 6. Use **Settings → Devices & Services → (entry) → Download diagnostics** to
    confirm all secrets and tokens are redacted.
@@ -360,9 +363,10 @@ until they expire), so the `DataUpdateCoordinator`'s polling interval
 directly controls the request rate.
 
 - `MAX_API_REQUESTS_PER_HOUR` (100) and `MANUAL_TESTING_REQUEST_HEADROOM`
-  (10) in `const.py` define the budget: automated polling is capped at 90
-  requests/hour, reserving 10 requests/hour of headroom for manual testing
-  (e.g. curl or the Eaton developer portal) without risking a 429.
+  (10) in `const.py` define the budget: periodic polling is capped at 90
+  requests/hour. Switch commands and their subsequent refreshes, token
+  renewals, and manual testing also consume requests, so frequent use can
+  exceed the limit and result in HTTP 429 responses.
 - `DEFAULT_SCAN_INTERVAL` is derived from that budget (currently 40 seconds)
   rather than hard-coded, so adjusting the constants in `const.py` keeps the
   polling interval and the stated budget in sync.
