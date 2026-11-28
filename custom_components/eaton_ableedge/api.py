@@ -296,9 +296,15 @@ class EatonAbleEdgeApiClient:
             "breakerIds": [breaker_id],
         }
         try:
-            await self._request_json(
+            response, data = await self._request_json(
                 "POST", BREAKER_COMMAND_URL, endpoint=BREAKER_COMMAND_URL,
                 headers=headers, json=body,
+            )
+            _LOGGER.debug(
+                "Eaton breaker command (on=%s) returned HTTP %s: %s",
+                on,
+                response.status,
+                data,
             )
         except EatonAbleEdgeAuthError:
             if not retry_on_auth_error:
