@@ -22,6 +22,7 @@ OAUTH_TOKEN_URL = "https://api.eaton.com/oauth/accesstoken"
 ORGANIZATION_TOKEN_URL = (
     "https://api.eaton.com/ableedge/authorization/v1/organizations/token"
 )
+USER_LOGIN_URL = "https://api.eaton.com/ableedge/authorization/v1/users/login"
 BREAKER_URL_TEMPLATE = (
     "https://api.eaton.com/ableedge/breakermanagement/v1/breakers/{breaker_id}"
 )
