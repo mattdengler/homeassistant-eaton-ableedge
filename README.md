@@ -321,9 +321,9 @@ reflect the physical breaker.
    Integration** and search for "Eaton AbleEdge Breakers".
 3. Enter the values collected during the Eaton developer/AbleEdge portal
    setup above: `API_KEY`, `API_SECRET`, `CLIENT_ID`, `ORGANIZATION_SECRET`,
-   and `BREAKER_ID`. Your Eaton account login is not required by the integration.
-   Existing entries may still have the previously supplied account credentials
-   stored; diagnostics continue to redact them.
+   and `BREAKER_ID`. Also enter your Eaton account email and password. They are used only for
+   the login step that authorizes access to the organization token, and are
+   stored (and redacted in diagnostics) like the other values.
 4. On submit, the config flow obtains an OAuth token and organization token,
    then fetches the breaker to validate access before creating the entry.
 5. Once set up, a device for the breaker should appear with sensors for
@@ -347,8 +347,10 @@ The endpoint identifies whether OAuth, organization token
 acquisition, or the breaker fetch failed. For example, HTTP 429 indicates
 rate limiting, while HTTP 401/403 indicates an authentication or permission
 failure. The generic setup message alone cannot confirm a one-time-code
-requirement. Breaker access uses an organization token and does not require
-the integration to log in as a user or handle a one-time code.
+requirement. Before requesting the organization token, the integration logs in with your
+Eaton account once per token refresh. If the password changes, Home Assistant
+prompts for reauthentication; you can also edit every stored value any time
+via **Reconfigure** on the integration entry.
 
 Logs exclude request credentials, tokens, response bodies, exception text,
 and the configured breaker ID (the breaker endpoint uses `{breaker_id}`

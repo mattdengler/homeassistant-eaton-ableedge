@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import selector
@@ -20,6 +20,8 @@ from .const import (
     CONF_API_SECRET,
     CONF_BREAKER_ID,
     CONF_CLIENT_ID,
+    CONF_EATON_ACCOUNT_PASSWORD,
+    CONF_EATON_ACCOUNT_USERNAME,
     CONF_ORGANIZATION_SECRET,
     DOMAIN,
 )
@@ -32,6 +34,8 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
         vol.Required(CONF_API_SECRET): str,
         vol.Required(CONF_CLIENT_ID): str,
         vol.Required(CONF_ORGANIZATION_SECRET): str,
+        vol.Required(CONF_EATON_ACCOUNT_USERNAME): str,
+        vol.Required(CONF_EATON_ACCOUNT_PASSWORD): str,
         vol.Required(CONF_BREAKER_ID): str,
     }
 )
@@ -40,6 +44,7 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 _PASSWORD_FIELDS = {
     CONF_API_SECRET,
     CONF_ORGANIZATION_SECRET,
+    CONF_EATON_ACCOUNT_PASSWORD,
 }
 
 
@@ -59,6 +64,10 @@ def _build_selector_schema() -> vol.Schema:
 # Computed once at module load time since the underlying schema and password
 # field set are both static.
 _SELECTOR_SCHEMA = _build_selector_schema()
+# The breaker ID identifies the entry, so it is not editable afterwards.
+_EDIT_SCHEMA = vol.Schema(
+    {k: v for k, v in _SELECTOR_SCHEMA.schema.items() if str(k) != CONF_BREAKER_ID}
+)
 
 
 async def _async_validate_input(
@@ -72,6 +81,8 @@ async def _async_validate_input(
         api_secret=data[CONF_API_SECRET],
         client_id=data[CONF_CLIENT_ID],
         organization_secret=data[CONF_ORGANIZATION_SECRET],
+        account_username=data.get(CONF_EATON_ACCOUNT_USERNAME),
+        account_password=data.get(CONF_EATON_ACCOUNT_PASSWORD),
     )
     await client.async_validate_credentials()
     await client.async_get_breaker_data(data[CONF_BREAKER_ID])
@@ -123,11 +134,29 @@ class EatonAbleEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Confirm reauthentication with updated credentials."""
+        return await self._async_edit_entry(
+            "reauth_confirm", self._get_reauth_entry(), user_input
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user update any stored value, e.g. a changed password."""
+        return await self._async_edit_entry(
+            "reconfigure", self._get_reconfigure_entry(), user_input
+        )
+
+    async def _async_edit_entry(
+        self,
+        step_id: str,
+        entry: ConfigEntry,
+        user_input: dict[str, Any] | None,
+    ) -> ConfigFlowResult:
+        """Show the stored values for editing and save validated changes."""
         errors: dict[str, str] = {}
-        reauth_entry = self._get_reauth_entry()
 
         if user_input is not None:
-            data = {**reauth_entry.data, **user_input}
+            data = {**entry.data, **user_input}
             try:
                 await _async_validate_input(self.hass, data)
             except EatonAbleEdgeAuthError:
@@ -135,15 +164,15 @@ class EatonAbleEdgeConfigFlow(ConfigFlow, domain=DOMAIN):
             except EatonAbleEdgeConnectionError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001 pylint: disable=broad-except
-                _LOGGER.exception("Unexpected exception during reauth")
+                _LOGGER.exception("Unexpected exception during %s", step_id)
                 errors["base"] = "unknown"
             else:
-                return self.async_update_reload_and_abort(
-                    reauth_entry, data=data
-                )
+                return self.async_update_reload_and_abort(entry, data=data)
 
         return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=_SELECTOR_SCHEMA,
+            step_id=step_id,
+            data_schema=self.add_suggested_values_to_schema(
+                _EDIT_SCHEMA, user_input or entry.data
+            ),
             errors=errors,
         )

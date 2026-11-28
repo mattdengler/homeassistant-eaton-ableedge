@@ -3,12 +3,14 @@
     "step": {
       "user": {
         "title": "Connect to Eaton AbleEdge",
-        "description": "Enter your Eaton developer app credentials and AbleEdge organization/breaker details.",
+        "description": "Enter your Eaton developer app credentials, AbleEdge organization/breaker details, and your Eaton account login (used only to authorize access to the organization token).",
         "data": {
           "api_key": "API Key",
           "api_secret": "API Secret",
           "client_id": "Client ID",
           "organization_secret": "Organization Secret",
+          "eaton_account_username": "Eaton account email",
+          "eaton_account_password": "Eaton account password",
           "breaker_id": "Breaker ID"
         }
       },
@@ -20,18 +22,32 @@
           "api_secret": "API Secret",
           "client_id": "Client ID",
           "organization_secret": "Organization Secret",
-          "breaker_id": "Breaker ID"
+          "eaton_account_username": "Eaton account email",
+          "eaton_account_password": "Eaton account password"
+        }
+      },
+      "reconfigure": {
+        "title": "Update Eaton AbleEdge settings",
+        "description": "Update any stored value, for example after changing your Eaton password.",
+        "data": {
+          "api_key": "API Key",
+          "api_secret": "API Secret",
+          "client_id": "Client ID",
+          "organization_secret": "Organization Secret",
+          "eaton_account_username": "Eaton account email",
+          "eaton_account_password": "Eaton account password"
         }
       }
     },
     "error": {
-      "invalid_auth": "Invalid authentication. Check your API key/secret and organization secret.",
+      "invalid_auth": "Invalid authentication. Check your API key/secret, organization secret, and Eaton account login.",
       "cannot_connect": "Failed to connect to the Eaton API.",
       "unknown": "Unexpected error."
     },
     "abort": {
       "already_configured": "This breaker is already configured.",
-      "reauth_successful": "Reauthentication was successful."
+      "reauth_successful": "Reauthentication was successful.",
+      "reconfigure_successful": "Settings were updated."
     }
   },
   "entity": {

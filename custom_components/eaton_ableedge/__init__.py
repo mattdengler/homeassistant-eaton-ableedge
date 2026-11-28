@@ -11,6 +11,8 @@ from .const import (
     CONF_API_SECRET,
     CONF_BREAKER_ID,
     CONF_CLIENT_ID,
+    CONF_EATON_ACCOUNT_PASSWORD,
+    CONF_EATON_ACCOUNT_USERNAME,
     CONF_ORGANIZATION_SECRET,
 )
 from .coordinator import EatonAbleEdgeCoordinator
@@ -31,6 +33,8 @@ async def async_setup_entry(
         api_secret=entry.data[CONF_API_SECRET],
         client_id=entry.data[CONF_CLIENT_ID],
         organization_secret=entry.data[CONF_ORGANIZATION_SECRET],
+        account_username=entry.data.get(CONF_EATON_ACCOUNT_USERNAME),
+        account_password=entry.data.get(CONF_EATON_ACCOUNT_PASSWORD),
     )
 
     coordinator = EatonAbleEdgeCoordinator(
