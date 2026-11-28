@@ -84,45 +84,71 @@ class EatonAbleEdgeApiClient:
         return base64.b64encode(raw).decode("ascii")
 
     async def _request_json(
-        self, method: str, url: str, **kwargs: Any
+        self, method: str, url: str, *, endpoint: str, **kwargs: Any
     ) -> tuple[ClientResponse, Any]:
         """Make an HTTP request and return the response and parsed JSON body."""
         try:
             response = await self.session.request(method, url, **kwargs)
-        except ClientError as err:
+        except (ClientError, TimeoutError) as err:
+            _LOGGER.warning(
+                "Eaton API %s %s failed before receiving an HTTP response (%s)",
+                method,
+                endpoint,
+                type(err).__name__,
+            )
             raise EatonAbleEdgeConnectionError(
-                f"Error communicating with Eaton API ({url}): {err}"
+                f"Error communicating with Eaton API ({endpoint})"
             ) from err
+
+        if response.status >= 400:
+            _LOGGER.warning(
+                "Eaton API %s %s failed (HTTP %s)",
+                method,
+                endpoint,
+                response.status,
+            )
 
         try:
             data = await response.json(content_type=None)
+        except TimeoutError as err:
+            _LOGGER.warning(
+                "Eaton API %s %s response timed out (HTTP %s, TimeoutError)",
+                method,
+                endpoint,
+                response.status,
+            )
+            raise EatonAbleEdgeConnectionError(
+                f"Timed out reading Eaton API response ({endpoint})"
+            ) from err
         except (ValueError, ClientError) as err:
             data = None
+            if response.status < 400:
+                _LOGGER.warning(
+                    "Eaton API %s %s returned unreadable JSON (HTTP %s, %s)",
+                    method,
+                    endpoint,
+                    response.status,
+                    type(err).__name__,
+                )
             if response.status in (401, 403):
                 raise EatonAbleEdgeAuthError(
-                    f"Eaton API authorization failed for {url} "
+                    f"Eaton API authorization failed for {endpoint} "
                     f"(status {response.status})"
                 ) from err
             if response.status >= 400:
                 raise EatonAbleEdgeConnectionError(
-                    f"Invalid response from Eaton API ({url}): "
+                    f"Invalid response from Eaton API ({endpoint}): "
                     f"status {response.status}"
                 ) from err
-            _LOGGER.debug(
-                "Non-JSON response from Eaton API (%s): status %s: %s",
-                url,
-                response.status,
-                err,
-            )
 
         if response.status in (401, 403):
             raise EatonAbleEdgeAuthError(
-                f"Eaton API authorization failed for {url} "
+                f"Eaton API authorization failed for {endpoint} "
                 f"(status {response.status})"
             )
         if response.status >= 400:
             raise EatonAbleEdgeConnectionError(
-                f"Eaton API request to {url} failed with status "
+                f"Eaton API request to {endpoint} failed with status "
                 f"{response.status}"
             )
 
@@ -147,6 +173,7 @@ class EatonAbleEdgeApiClient:
         _, data = await self._request_json(
             "POST",
             OAUTH_TOKEN_URL,
+            endpoint=OAUTH_TOKEN_URL,
             headers=headers,
             params=params,
             data="",
@@ -188,7 +215,11 @@ class EatonAbleEdgeApiClient:
         }
 
         _, data = await self._request_json(
-            "POST", USER_LOGIN_URL, headers=headers, json=body
+            "POST",
+            USER_LOGIN_URL,
+            endpoint=USER_LOGIN_URL,
+            headers=headers,
+            json=body,
         )
 
         if not isinstance(data, dict) or "accessToken" not in data:
@@ -217,8 +248,12 @@ class EatonAbleEdgeApiClient:
             "secret": self.organization_secret,
         }
 
-        _, data = await self._request_json(
-            "POST", ORGANIZATION_TOKEN_URL, headers=headers, json=body
+        response, data = await self._request_json(
+            "POST",
+            ORGANIZATION_TOKEN_URL,
+            endpoint=ORGANIZATION_TOKEN_URL,
+            headers=headers,
+            json=body,
         )
 
         if not isinstance(data, dict) or "token" not in data:
@@ -246,7 +281,9 @@ class EatonAbleEdgeApiClient:
         url = BREAKER_URL_TEMPLATE.format(breaker_id=breaker_id)
 
         try:
-            _, data = await self._request_json("GET", url, headers=headers)
+            _, data = await self._request_json(
+                "GET", url, endpoint=BREAKER_URL_TEMPLATE, headers=headers
+            )
         except EatonAbleEdgeAuthError:
             if not retry_on_auth_error:
                 raise
@@ -259,8 +296,13 @@ class EatonAbleEdgeApiClient:
             )
 
         if not isinstance(data, dict):
+            _LOGGER.warning(
+                "Eaton API GET %s returned an unexpected JSON structure (HTTP %s)",
+                BREAKER_URL_TEMPLATE,
+                response.status,
+            )
             raise EatonAbleEdgeConnectionError(
-                f"Unexpected breaker data response for breaker {breaker_id}"
+                "Unexpected breaker data response"
             )
 
         return data
