@@ -15,7 +15,7 @@ from .const import (
 )
 from .coordinator import EatonAbleEdgeCoordinator
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH]
 
 type EatonAbleEdgeConfigEntry = ConfigEntry[EatonAbleEdgeCoordinator]
 
