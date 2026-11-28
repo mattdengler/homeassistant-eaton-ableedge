@@ -164,6 +164,29 @@ class ApiDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             calls[2].kwargs["headers"]["authorization"], "Bearer organization"
         )
 
+    async def test_account_login_authorizes_oauth_token_before_organization_token(self) -> None:
+        self.client.account_username = "user@example.com"
+        self.client.account_password = "private-password"
+        self.session.request.side_effect = [
+            SimpleNamespace(status=200, json=AsyncMock(return_value={})),
+            SimpleNamespace(status=200, json=AsyncMock(return_value={"token": "org"})),
+        ]
+
+        await self.client.async_get_organization_token(force_refresh=True)
+
+        calls = self.session.request.call_args_list
+        self.assertEqual(
+            [(c.args[0], c.args[1]) for c in calls],
+            [("POST", api.USER_LOGIN_URL), ("POST", api.ORGANIZATION_TOKEN_URL)],
+        )
+        self.assertEqual(
+            calls[0].kwargs["json"],
+            {"email": "user@example.com", "password": "private-password"},
+        )
+        self.assertEqual(
+            calls[0].kwargs["headers"]["Authorization"], "Bearer private-oauth-token"
+        )
+
     async def test_breaker_commands_use_expected_endpoint_and_payload(self) -> None:
         for on, position in ((True, "Closed"), (False, "Open")):
             with self.subTest(on=on):

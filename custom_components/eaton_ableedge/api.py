@@ -19,6 +19,7 @@ from .const import (
     BREAKER_URL_TEMPLATE,
     DEFAULT_TOKEN_LIFETIME_SECONDS,
     OAUTH_TOKEN_URL,
+    USER_LOGIN_URL,
     ORGANIZATION_TOKEN_URL,
     TOKEN_REFRESH_SAFETY_MARGIN_SECONDS,
 )
@@ -67,6 +68,10 @@ class EatonAbleEdgeApiClient:
     api_secret: str
     client_id: str
     organization_secret: str
+    # Used only to authorize the OAuth token before requesting the organization
+    # token; never sent with any other request.
+    account_username: str | None = None
+    account_password: str | None = None
 
     _oauth_token: _CachedToken = field(default_factory=_CachedToken, init=False)
     _organization_token: str | None = field(default=None, init=False)
@@ -209,6 +214,17 @@ class EatonAbleEdgeApiClient:
             "Content-Type": "application/json",
             "Authorization": "Bearer " + oauth_token,
         }
+        if self.account_username and self.account_password:
+            await self._request_json(
+                "POST",
+                USER_LOGIN_URL,
+                endpoint=USER_LOGIN_URL,
+                headers=headers,
+                json={
+                    "email": self.account_username,
+                    "password": self.account_password,
+                },
+            )
         body = {
             "clientId": self.client_id,
             "secret": self.organization_secret,
@@ -296,9 +312,15 @@ class EatonAbleEdgeApiClient:
             "breakerIds": [breaker_id],
         }
         try:
-            await self._request_json(
+            response, data = await self._request_json(
                 "POST", BREAKER_COMMAND_URL, endpoint=BREAKER_COMMAND_URL,
                 headers=headers, json=body,
+            )
+            _LOGGER.debug(
+                "Eaton breaker command (on=%s) returned HTTP %s: %s",
+                on,
+                response.status,
+                data,
             )
         except EatonAbleEdgeAuthError:
             if not retry_on_auth_error:
