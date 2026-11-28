@@ -308,8 +308,9 @@ custom_components/
 The breaker switch closes or opens the remote contacts. Its state follows
 remote contact position, falling back to load status when the position is
 absent. An unrecognized position or missing status is reported as unknown.
-Commands trigger a refresh, but the reported state may take additional polls
-to reflect the physical breaker.
+After a command the switch shows the requested state (for up to two minutes)
+until Eaton reports it, since the reported state may take additional polls to
+reflect the physical breaker.
 
 ## Manual testing with real Eaton credentials
 
