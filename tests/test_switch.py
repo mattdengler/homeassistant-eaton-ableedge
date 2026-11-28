@@ -68,6 +68,7 @@ class BreakerSwitchTests(unittest.IsolatedAsyncioTestCase):
         self.entity = switch.EatonAbleEdgeSwitch(
             self.coordinator, switch.SWITCH_DESCRIPTION
         )
+        self.entity.async_write_ha_state = lambda: None
 
     def test_state_uses_contact_position_before_load_status(self) -> None:
         cases = [
@@ -89,14 +90,17 @@ class BreakerSwitchTests(unittest.IsolatedAsyncioTestCase):
                 }
                 self.assertIs(self.entity.is_on, expected)
 
-    async def test_commands_refresh_without_optimistic_state(self) -> None:
+    async def test_commands_refresh_and_hold_commanded_state(self) -> None:
         self.coordinator.data = {"status": {"remoteContactPosition": {"val": "Open"}}}
         await self.entity.async_turn_on()
         self.coordinator.client.async_set_breaker_power.assert_awaited_once_with(
             "breaker", on=True
         )
         self.coordinator.async_request_refresh.assert_awaited_once()
-        self.assertIs(self.entity.is_on, False)
+        self.assertIs(self.entity.is_on, True)
+        self.coordinator.data = {"status": {"remoteContactPosition": {"val": "Closed"}}}
+        self.assertIs(self.entity.is_on, True)
+        self.assertIsNone(self.entity._pending)
 
         await self.entity.async_turn_off()
         self.coordinator.client.async_set_breaker_power.assert_awaited_with(
